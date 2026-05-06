@@ -1,0 +1,112 @@
+ ======================================
+
+import pandas as pd
+import os
+import pickle
+import matplotlib.pyplot as plt
+ṣ
+from sklearn.model_selection import train_test_split
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, ConfusionMatrixDisplay
+
+
+# ==============================
+# STEP 1: LOAD DATAṣṣṣ
+# ==============================
+print("Files in folder:", os.listdir())
+
+csv_file = None
+for file in os.listdir():
+    if file.endswith(".csv"):
+        csv_file = file
+        break
+
+if csv_file is None:
+    print("❌ No CSV file found!")
+    exit()
+
+print("✅ Using dataset:", csv_file)
+
+
+# ==============================
+# STEP 2: READ DATA (AUTO FIX)
+# ==============================
+df = pd.read_csv(csv_file, encoding='latin1', on_bad_lines='skip')
+
+# If data is tab-separated
+if len(df.columns) == 1:
+    df = pd.read_csv(csv_file, sep='\t', encoding='latin1')
+
+
+# ==============================
+# STEP 3: FIX COLUMNS
+# ==============================
+if len(df.columns) == 1:
+    df = df[df.columns[0]].str.split('\t', expand=True)
+    df.columns = ['index', 'title', 'genre', 'summary']
+
+print("\nAvailable columns:", df.columns)
+
+
+# ==============================
+# STEP 4: SELECT DATA
+# ==============================
+df = df[['summary', 'genre']]
+df.dropna(inplace=True)
+df.drop_duplicates(inplace=True)
+
+print("Total records:", len(df))
+
+
+# ==============================
+# STEP 5: FEATURES
+# ==============================
+X = df['summary']
+y = df['genre']
+
+vectorizer = TfidfVectorizer(stop_words='english')
+X = vectorizer.fit_transform(X)
+
+
+# ==============================
+# STEP 6: SPLIT
+# ==============================
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+
+# ==============================
+# STEP 7: KNN MODEL
+# ==============================
+model = KNeighborsClassifier(n_neighbors=5)
+model.fit(X_train, y_train)
+
+
+# ==============================
+# ✅ STEP 8: SAVE MODEL (IMPORTANT)
+# ==============================
+pickle.dump(model, open("model.pkl", "wb"))
+pickle.dump(vectorizer, open("vectorizer.pkl", "wb"))
+
+print("Model saved successfully!")
+
+
+# ==============================
+# STEP 9: TEST MODEL
+# ==============================
+y_pred = model.predict(X_test)
+
+print("\nAccuracy:", accuracy_score(y_test, y_pred))
+
+
+# ==============================
+# STEP 10: GRAPH
+# ==============================
+cm = confusion_matrix(y_test, y_pred)
+disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+disp.plot()
+
+plt.title("Confusion Matrix")
+plt.show()
